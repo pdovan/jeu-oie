@@ -249,6 +249,11 @@ body.blind #frame{background:radial-gradient(circle at 50% 45%,#3b2f7a,#1b1640 7
 @keyframes spin{to{transform:rotate(360deg)}}
 #bround{position:absolute;bottom:14px;left:0;right:0;margin:0;text-align:center;font-family:"Fredoka",sans-serif;font-weight:700;font-size:clamp(1.1rem,3.4vw,1.6rem);color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)}
 body.blind.tv #frame>.score .team{color:inherit}
+.mixcats{display:none;font-size:clamp(3rem,11vw,7rem);gap:.3em;flex-wrap:wrap;justify-content:center;margin-bottom:2.2em}
+body.mix .vinyl{display:none}body.mix .mixcats{display:flex}
+.catpick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.catpick label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:2px solid var(--line,#ccd);border-radius:12px;cursor:pointer;font-weight:600}
+.catpick label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 @media (prefers-reduced-motion:reduce){.vinyl{animation:none}}
 /* ===== Mode télévision et télécommande ===== */
 .opt.wide{grid-column:1/-1}
@@ -375,6 +380,7 @@ body.remote-mode>header,body.remote-mode>main{display:none!important}
    <div class="seg" role="radiogroup" aria-labelledby="modeLbl">
     <label><input type="radio" name="mode" value="oie" checked><span>🪿 Jeu de l’oie</span></label>
     <label><input type="radio" name="mode" value="blind"><span>🎵 Blind test seul</span></label>
+    <label><input type="radio" name="mode" value="mix"><span>🎯 Manches au choix</span></label>
    </div>
   </div>
   <div class="ntrow"><b id="ntLbl">👥 Nombre d’équipes</b>
@@ -406,7 +412,13 @@ body.remote-mode>header,body.remote-mode>main{display:none!important}
     <label class="lenopt"><input type="radio" name="rounds" value="20"><span><b>20</b><small>Marathon (~40 min)</small></span></label>
     <label class="lenopt"><input type="radio" name="rounds" value="40"><span><b>40</b><small>Soirée (~1 h 20)</small></span></label>
    </div>
-   <label class="opt" style="margin-top:12px"><span><b>🔔 Mode buzzer</b><small>Toutes les équipes écoutent le même morceau : la première qui buzze répond (bouton ou touches 1 à 8). Mauvaise réponse : les autres peuvent buzzer.</small></span><input type="checkbox" id="optBuzz"></label>
+   <div class="catpick hide" id="catBox" role="group" aria-label="Catégories jouées">
+    <label><input type="checkbox" name="mcat" value="q" checked>❓ Quiz</label>
+    <label><input type="checkbox" name="mcat" value="b" checked>🎵 Blind test</label>
+    <label><input type="checkbox" name="mcat" value="e" checked>🎬 Films</label>
+    <label><input type="checkbox" name="mcat" value="m" checked>🧠 Mémoire</label>
+   </div>
+   <label class="opt" id="buzzOpt" style="margin-top:12px"><span><b>🔔 Mode buzzer</b><small>Toutes les équipes écoutent le même morceau : la première qui buzze répond (bouton ou touches 1 à 8). Mauvaise réponse : les autres peuvent buzzer.</small></span><input type="checkbox" id="optBuzz"></label>
   </fieldset>
   <fieldset class="lens" id="lenBox"><legend>📏 Longueur du parcours</legend>
    <div class="lengrid">
@@ -441,7 +453,7 @@ body.remote-mode>header,body.remote-mode>main{display:none!important}
 <div id="banner" aria-hidden="true"></div>
 <div id="stage" class="hide" role="img" aria-label="Plateau 3D du jeu de l’oie en spirale, jardin au centre. Glissez pour le faire tourner."><p id="hint3d">↻ Glissez pour tourner</p><button class="ghost" id="recenter" type="button">Recentrer</button></div>
 <svg id="board" viewBox="0 0 400 400" role="img" aria-label="Plateau du jeu de l’oie en spirale, jardin au centre"></svg>
-<div id="bpanel" aria-hidden="true"><div class="vinyl"><i></i></div><p id="bround"></p></div>
+<div id="bpanel" aria-hidden="true"><div class="vinyl"><i></i></div><div class="mixcats" id="mixcats"></div><p id="bround"></p></div>
 <div id="toast" aria-hidden="true"></div>
 <div id="offer" class="hide" role="group" aria-label="Choix"></div>
 <button id="roll" type="button"><span class="rl">🎲 Lancer le dé</span><small id="rollWho"></small></button>
@@ -4264,7 +4276,7 @@ function render(){
       $("bar"+t).firstElementChild.style.width=Math.round(100*S.songs/R)+"%";$("bar"+t).setAttribute("aria-valuenow",S.songs);$("bar"+t).setAttribute("aria-valuemax",R);
       $("team"+t).classList.remove("on");return}
     if(S.opts.blind){const n=S.played[t],R=S.opts.rounds;
-      $("cell"+t).innerHTML=`🎵 <b>${n}</b> / ${R} morceau${R>1?"x":""}`;$("pct"+t).textContent="";
+      $("cell"+t).innerHTML=S.opts.mix?`🎯 <b>${n}</b> / ${R} épreuve${R>1?"s":""}`:`🎵 <b>${n}</b> / ${R} morceau${R>1?"x":""}`;$("pct"+t).textContent="";
       $("bar"+t).firstElementChild.style.width=Math.round(100*n/R)+"%";$("bar"+t).setAttribute("aria-valuenow",n);$("bar"+t).setAttribute("aria-valuemax",R);
       $("team"+t).classList.toggle("on",t===S.turn);return}
     $("cell"+t).innerHTML=p===0?"<b>Départ</b>":p===N?"<b>🌸 Jardin !</b>":`Case <b>${p}</b> / ${N}`+(S.skip[t]?` · ⏸ ${S.skip[t]} tour${S.skip[t]>1?"s":""}`:"");
@@ -4273,9 +4285,9 @@ function render(){
     $("team"+t).classList.toggle("on",t===S.turn);
   });
   const pa=$("pawn"+S.turn);if($("board").lastElementChild!==pa)$("board").appendChild(pa);
-  const r=$("roll"),rl=S.opts.blind?"🎵 Écouter le morceau":"🎲 Lancer le dé";r.style.background=`var(--t${S.turn})`;$("rollWho").textContent=S.names[S.turn];
+  const r=$("roll"),rl=S.opts.mix?"🎯 Tirer une épreuve":S.opts.blind?"🎵 Écouter le morceau":"🎲 Lancer le dé";r.style.background=`var(--t${S.turn})`;$("rollWho").textContent=S.names[S.turn];
   if(S.opts.buzz){r.style.background="var(--accent)";$("rollWho").textContent="Toutes les équipes";r.setAttribute("aria-label","Lancer le blind test buzzer")}
-  if(r.firstElementChild.textContent!==rl)r.firstElementChild.textContent=rl;r.setAttribute("aria-label",S.names[S.turn]+(S.opts.blind?", écoutez le morceau":", lancez le dé"));
+  if(r.firstElementChild.textContent!==rl)r.firstElementChild.textContent=rl;r.setAttribute("aria-label",S.names[S.turn]+(S.opts.mix?", tirez une épreuve":S.opts.blind?", écoutez le morceau":", lancez le dé"));
   if(S.opts.blind){const R=S.opts.buzz?buzzTotal():S.opts.rounds,m=Math.min(R,(S.opts.buzz?S.songs:Math.min(...S.played))+1),bt=(S.opts.buzz?"Morceau ":"Manche ")+m+" / "+R;if($("bround").textContent!==bt)$("bround").textContent=bt}
 }
 function announce(extra){
@@ -4487,19 +4499,19 @@ function win(){
   if(r=best(st=>st.spent))recs.push(["💸","Plus dépensiers",who(r),pl(r.v,"point")+" dépensé"+(r.v>1?"s":"")]);
   const all=TEAMS().reduce((s,t)=>s+tried(S.st[t]),0),okAll=TEAMS().reduce((s,t)=>s+tot(S.st[t]),0);
   const dur=Math.max(1,Math.round((Date.now()-S.t0)/60000));
-  recs.push(["⏱️","La partie",BL?(S.opts.buzz?buzzTotal():S.T*S.opts.rounds)+" morceaux":pl(S.turns,"lancer")+" de dé",(dur<60?dur+" min":Math.floor(dur/60)+" h "+String(dur%60).padStart(2,"0"))+" · "+okAll+"/"+all+" épreuves réussies"]);
+  recs.push(["⏱️","La partie",BL?(S.opts.buzz?buzzTotal():S.T*S.opts.rounds)+(S.opts.mix?" épreuves":" morceaux"):pl(S.turns,"lancer")+" de dé",(dur<60?dur+" min":Math.floor(dur/60)+" h "+String(dur%60).padStart(2,"0"))+" · "+okAll+"/"+all+" épreuves réussies"]);
   /* tableau par catégorie */
   const cell=(st,k)=>{const n=st.ok[k]+st.ko[k];return n?`${st.ok[k]}<span style="color:var(--mute)">/${n}</span>`:'<span class="none">—</span>'};
-  const CK=BL?["b"]:CATS;
+  const CK=BL?(S.opts.cats||["b"]):CATS;
   const table=`<div class="tscroll"><table class="wtable"><thead><tr><th style="text-align:left">Équipe</th>${CK.map(k=>`<th scope="col"><span aria-hidden="true">${CATNAME[k][0]}</span> ${CATNAME[k][1]}</th>`).join("")}<th scope="col">Total</th></tr></thead>
     <tbody>${order.map(t=>{const st=S.st[t],n=tried(st),p=n?Math.round(100*tot(st)/n):null;
       return `<tr><td style="box-shadow:inset 4px 0 0 var(--t${t})">${esc(S.names[t])}</td>${CK.map(k=>`<td>${cell(st,k)}</td>`).join("")}<td class="rate">${n?tot(st)+"/"+n+`<br><small style="color:var(--mute);font-weight:600">${p} %</small>`:'<span class="none">—</span>'}</td></tr>`}).join("")}</tbody></table></div>`;
   $("winBox").innerHTML=`<div class="crown" aria-hidden="true">🏆</div>
     <h2 id="winTitle">${tie?"Égalité&nbsp;!":`<span style="color:var(--t${order[0]})">${esc(S.names[order[0]])}</span> gagne&nbsp;!`}</h2>
-    <p class="sub">${BL?(tie?"Ex æquo avec ":"")+S.pts[order[0]]+(S.pts[order[0]]>1?" bonnes réponses":" bonne réponse")+" sur "+(S.opts.buzz?buzzTotal():S.opts.rounds)+" morceaux":`Arrivée à la case ${N} après ${pl(S.st[order[0]].rolls,"lancer")} de dé`}</p>
+    <p class="sub">${BL?(tie?"Ex æquo avec ":"")+S.pts[order[0]]+(S.pts[order[0]]>1?" bonnes réponses":" bonne réponse")+" sur "+(S.opts.buzz?buzzTotal():S.opts.rounds)+(S.opts.mix?" épreuves":" morceaux"):`Arrivée à la case ${N} après ${pl(S.st[order[0]].rolls,"lancer")} de dé`}</p>
     <div class="podium">${podium}</div>${fourth}
     <h3>🏅 Les records</h3><div class="wstats">${recs.map(([ic,ti,w,d])=>`<div class="wstat"><span class="ic" aria-hidden="true">${ic}</span><small>${ti}</small><b>${w}</b><small>${d}</small></div>`).join("")}</div>
-    <h3>📊 ${BL?"Morceaux trouvés":"Épreuves réussies par catégorie"}</h3>${table}
+    <h3>📊 ${BL&&!S.opts.mix?"Morceaux trouvés":"Épreuves réussies par catégorie"}</h3>${table}
     <div class="row"><button id="again">🔁 Rejouer</button><button class="ghost" id="toSetup">Changer les réglages</button></div>`;
   $("winScr").classList.remove("hide");$("winScr").scrollTop=0;
   sfxFanfare();confetti();$("again").focus({preventScroll:true});$("winScr").scrollTop=0;
@@ -4508,7 +4520,7 @@ function win(){
 }
 $("roll").onclick=async()=>{
   if(S.busy)return;S.busy=true;$("roll").disabled=true;S.turns++;
-  if(S.opts.blind)return S.opts.buzz?blindBuzz():ask("b");
+  if(S.opts.blind)return S.opts.buzz?blindBuzz():ask(S.opts.mix?mixCat():"b");
   let v=await throwDie();
   /* relance : 2 points, autant de fois que l'équipe peut payer */
   while(S.pts[S.turn]>=REROLL_COST){
@@ -4688,6 +4700,10 @@ function choices(k,ans,q){
   for(const x of shuffle(BANK[k].slice())){const a=x[1],n=norm(a);if(seen.has(n))continue;if(k==="q"&&isNum(a)!==isNum(ans))continue;if(flag&&!isFlagQ(x[0]))continue;if(post&&!isPosterQ(x[0],x[1]))continue;seen.add(n);pool.push(a);if(pool.length===3)break}
   return shuffle([ans,...pool]);
 }
+/* manches au choix : pioche mélangée des catégories cochées (chacune revient aussi souvent, dans un ordre imprévisible) */
+function mixCat(){const c=S.opts.cats.filter(k=>BANK[k]&&BANK[k].length);if(!c.length)return "q";
+  if(!S.catBag||!S.catBag.length){S.catBag=shuffle(c.slice());if(c.length>2&&S.catBag[0]===S.lastCat)S.catBag.push(S.catBag.shift())}
+  return S.lastCat=S.catBag.shift()}
 /* case « Au choix » : l'équipe choisit la catégorie de son épreuve */
 function choose(){
   const L={q:["❓","Quiz","Une question de culture générale"],b:["🎵","Blind test","Trouvez l’artiste"],e:["🎬","Film","Emojis ou affiche floutée"],m:["🧠","Mémoire","Observez une image, puis répondez"],d:["🎭","Défi","Mime, dessin, rapidité…"]};
@@ -4888,7 +4904,8 @@ if(saved){
   if(typeof saved.host==="boolean")$("optHost").checked=saved.host;
   if(typeof saved.tv==="boolean")$("optTv").checked=saved.tv;
   if(typeof saved.lite==="boolean")$("optLite").checked=saved.lite;
-  const mo=document.querySelector(`input[name=mode][value="${saved.blind?"blind":"oie"}"]`);if(mo)mo.checked=true;
+  const mo=document.querySelector(`input[name=mode][value="${saved.mix?"mix":saved.blind?"blind":"oie"}"]`);
+  if(Array.isArray(saved.cats)&&saved.cats.length&&saved.mix)document.querySelectorAll("input[name=mcat]").forEach(c=>c.checked=saved.cats.includes(c.value));if(mo)mo.checked=true;
   const ro=document.querySelector(`input[name=rounds][value="${saved.rounds}"]`);if(ro)ro.checked=true;
   if(typeof saved.buzz==="boolean")$("optBuzz").checked=saved.buzz;
   const lvr=document.querySelector(`input[name=lv][value="${saved.level}"]`);if(lvr)lvr.checked=true;
@@ -4897,11 +4914,15 @@ if(saved){
 function syncTeams(){const n=+document.querySelector("input[name=nt]:checked").value;for(let i=0;i<8;i++)$("box"+i).classList.toggle("hide",i>=n)}
 document.querySelectorAll("input[name=nt]").forEach(r=>r.onchange=syncTeams);syncTeams();
 /* type de partie : jeu de l'oie complet, ou blind test seul (sans plateau) */
-function syncMode(){const b=document.querySelector("input[name=mode]:checked").value==="blind",bz=$("optBuzz").checked;
-  $("roundsLbl").textContent=bz?"🎵 Nombre de morceaux":"🎵 Nombre de morceaux par équipe";
+function syncMode(){const mv=document.querySelector("input[name=mode]:checked").value,mx=mv==="mix",b=mv==="blind"||mx,bz=!mx&&$("optBuzz").checked;
+  $("roundsLbl").textContent=mx?"🎯 Nombre d’épreuves par équipe":bz?"🎵 Nombre de morceaux":"🎵 Nombre de morceaux par équipe";
   document.querySelectorAll("input[name=rounds]").forEach(r=>{r.nextElementSibling.firstElementChild.textContent=bz?r.value*2:r.value});
   $("lenBox").classList.toggle("hide",b);$("roundsBox").classList.toggle("hide",!b);
-  $("start").textContent=b?"🎵 Lancer le blind test !":"🎲 Lancer la partie !"}
+  $("catBox").classList.toggle("hide",!mx);$("buzzOpt").classList.toggle("hide",mx);
+  const nc=document.querySelectorAll("input[name=mcat]:checked").length;
+  $("start").disabled=mx&&!nc;
+  $("start").textContent=mx?(nc?"🎯 Lancer les manches !":"Cochez au moins une catégorie"):b?"🎵 Lancer le blind test !":"🎲 Lancer la partie !"}
+document.querySelectorAll("input[name=mcat]").forEach(c=>c.onchange=syncMode);
 document.querySelectorAll("input[name=mode]").forEach(r=>r.onchange=syncMode);$("optBuzz").onchange=syncMode;syncMode();
 $("start").onclick=async()=>{
   fxCtx();
@@ -4910,9 +4931,10 @@ $("start").onclick=async()=>{
   const len=+document.querySelector("input[name=len]:checked").value;
   const lvv=document.querySelector("input[name=lv]:checked").value;
   const tv=$("optTv").checked;
-  const blind=document.querySelector("input[name=mode]:checked").value==="blind",rounds=+document.querySelector("input[name=rounds]:checked").value;
-  S.opts={chrono:$("optChrono").checked,host:$("optHost").checked||tv,tv,lite:$("optLite").checked,level:lvv==="all"?"all":+lvv,blind,rounds,buzz:blind&&$("optBuzz").checked};
-  document.body.classList.toggle("blind",blind);
+  const mv=document.querySelector("input[name=mode]:checked").value,mix=mv==="mix",blind=mv==="blind"||mix,rounds=+document.querySelector("input[name=rounds]:checked").value;
+  S.opts={chrono:$("optChrono").checked,host:$("optHost").checked||tv,tv,lite:$("optLite").checked,level:lvv==="all"?"all":+lvv,blind,mix,rounds,buzz:blind&&!mix&&$("optBuzz").checked,cats:mix?[...document.querySelectorAll("input[name=mcat]:checked")].map(c=>c.value):["b"]};
+  document.body.classList.toggle("blind",blind);document.body.classList.toggle("mix",mix);S.lastCat=null;S.catBag=null;
+  $("mixcats").innerHTML=S.opts.cats.map(k=>"<span>"+CATNAME[k][0]+"</span>").join("");
   document.body.classList.toggle("lite",S.opts.lite);if(G3.quality)G3.quality();
   for(const k of CATS)deck[k]=null;
   store.set("oie-reglages",{names:[0,1,2,3,4,5,6,7].map(i=>$("n"+i).value.trim()),nt:S.T,len,...S.opts,host:$("optHost").checked});
@@ -4957,7 +4979,8 @@ $("openRules").onclick=()=>{
     <li><b>🎲 Rejouez</b> : relancez le dé tout de suite.</li>
     <li><b>⚔️ Duel</b> : défiez une équipe. Même question pour les deux : la première qui buzze (bouton, ou touches A / L) répond. Bonne réponse, elle gagne ; mauvaise, c’est l’adversaire. Le vainqueur gagne <b>+1 point et +2 cases</b>.</li></ul>
     <h3>Options</h3>
-    <ul><li><b>Niveau des questions</b> : facile, moyen, difficile ou tous mélangés, pour le quiz, le blind test et les films.</li>
+    <ul><li><b>Manches au choix</b> : une partie sans plateau, comme le blind test seul. Cochez les catégories à jouer (quiz, blind test, films, mémoire) : chaque équipe joue le nombre d’épreuves choisi, tirées parmi ces catégories, et marque 1 point par réussite.</li>
+    <li><b>Niveau des questions</b> : facile, moyen, difficile ou tous mélangés, pour le quiz, le blind test et les films.</li>
     <li><b>Chronomètre</b> : 25 secondes par épreuve (il démarre avec la musique au blind test).</li>
     <li><b>Mode animateur</b> : un animateur révèle la réponse et décide si c’est réussi. Sans lui, le quiz, le blind test et les films deviennent des QCM à 4 choix, corrigés automatiquement.</li></ul>
     <h3>Dépenser ses points</h3>
@@ -5071,7 +5094,7 @@ function showPair(){
 }
 /* état envoyé au téléphone : ce qui est à l'écran et les boutons utilisables */
 function remoteState(){
-  const st={t:"state",blind:!!(S.opts&&S.opts.blind),buzz:!!(S.opts&&S.opts.buzz),played:S.played,rounds:S.opts&&S.opts.rounds,names:S.names,pts:S.pts,pos:S.pos,turn:S.turn,N,T:S.T,msg:$("msg").textContent,ctx:"board",title:"",lines:[],timer:"",secret:null,btns:[]};
+  const st={t:"state",blind:!!(S.opts&&S.opts.blind),mix:!!(S.opts&&S.opts.mix),buzz:!!(S.opts&&S.opts.buzz),played:S.played,rounds:S.opts&&S.opts.rounds,names:S.names,pts:S.pts,pos:S.pos,turn:S.turn,N,T:S.T,msg:$("msg").textContent,ctx:"board",title:"",lines:[],timer:"",secret:null,btns:[]};
   let root=null,btns=[];
   if(!$("setup").classList.contains("hide")){st.ctx="setup";btns=[$("start")]}
   else if(!$("winScr").classList.contains("hide")){st.ctx="win";root=$("winBox");st.title=txt($("winTitle"))+" 🏆"}
@@ -5131,7 +5154,7 @@ async function remoteBoot(){
 function renderRemote(st){
   if(!st||st.t!=="state")return;
   const col=t=>`var(--t${t})`;
-  $("rmTeams").innerHTML=(st.names||[]).map((n,t)=>`<div class="rmteam${t===st.turn&&st.ctx!=="setup"?" cur":""}" style="--c:${col(t)}"><b>${esc(n)}</b><span>${st.pts[t]} pt${st.pts[t]>1?"s":""} · ${st.buzz?"🔔 buzzer":st.blind?"🎵 "+st.played[t]+"/"+st.rounds:"case "+st.pos[t]+"/"+st.N}</span></div>`).join("");
+  $("rmTeams").innerHTML=(st.names||[]).map((n,t)=>`<div class="rmteam${t===st.turn&&st.ctx!=="setup"?" cur":""}" style="--c:${col(t)}"><b>${esc(n)}</b><span>${st.pts[t]} pt${st.pts[t]>1?"s":""} · ${st.buzz?"🔔 buzzer":st.blind?(st.mix?"🎯 ":"🎵 ")+st.played[t]+"/"+st.rounds:"case "+st.pos[t]+"/"+st.N}</span></div>`).join("");
   const ctxTitle={setup:"Réglages en cours sur la TV",board:"Plateau",offer:"Choix",win:"Fin de partie"};
   $("rmTitle").textContent=st.title||(st.ctx==="board"&&st.names?"🎲 À "+st.names[st.turn]+" de jouer":ctxTitle[st.ctx]||"");
   $("rmLines").innerHTML=(st.lines||[]).map(l=>`<p>${esc(l)}</p>`).join("");
